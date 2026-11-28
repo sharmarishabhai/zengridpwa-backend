@@ -43,7 +43,7 @@ function roleQuery(user) {
   // Older/imported leads may not have assignedByUserId populated. LRMs also
   // own leads created directly from their workspace, so include both fields.
   if (user.userType === ROLES.LRM) {
-    return { $or: [{ assignedByUserId: user._id }, { createdByUserId: user._id }] };
+    return { $or: [{ lrmAssignedToUserId: user._id }, { assignedByUserId: user._id }, { createdByUserId: user._id }] };
   }
   if (user.userType === ROLES.LRM_TL) return {};
   if (user.userType === ROLES.SC) return { assignedToUserId: user._id };
@@ -345,7 +345,7 @@ async function dashboardSummary(req, res) {
   const today = new Date().toISOString().slice(0, 10);
 
   const [totalLeads, won, leadStatusRows, monthlyLeadRows, totalFollowUps, followUpsToday, overdueFollowUps, meetingsTotal, meetingsDone, totalQuotes, totalPayments, totalGstInvoices, paymentTotals, monthlyPaymentRows, recentPayments] = await Promise.all([
-    Lead.countDocuments(query),
+    Lead.countDocuments(metricQuery),
     Lead.countDocuments({ ...metricQuery, leadStatus: LEAD_STATUSES.WON }),
     Lead.aggregate([{ $match: metricQuery }, { $group: { _id: "$leadStatus", count: { $sum: 1 } } }]),
     Lead.aggregate([{ $match: metricQuery }, { $group: { _id: { $dateToString: { format: "%Y-%m", date: "$createdAt" } }, count: { $sum: 1 } } }, { $sort: { _id: 1 } }]),
