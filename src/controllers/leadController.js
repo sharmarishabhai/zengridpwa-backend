@@ -181,6 +181,8 @@ async function listLeads(req, res) {
     const noLrm = { $and: [
       { $or: [{ lrmAssignedToUserId: null }, { lrmAssignedToUserId: { $exists: false } }] },
       { $or: [{ assignedByUserId: null }, { assignedByUserId: { $exists: false } }] },
+      { lrmStatus: LRM_LEAD_STATUSES.NEW },
+      { $or: [{ note: null }, { note: "" }, { note: { $exists: false } }] },
     ] };
     if (req.user.userType === ROLES.LRM_TL) {
       filter.$and = [...(filter.$and || []), noLrm];
@@ -189,6 +191,7 @@ async function listLeads(req, res) {
         { $or: [{ assignedToUserId: null }, { assignedToUserId: { $exists: false } }] },
         { $or: [{ assignedTo: null }, { assignedTo: "" }, { assignedTo: { $exists: false } }] },
         { lrmStatus: LRM_LEAD_STATUSES.NEW },
+        { $or: [{ note: null }, { note: "" }, { note: { $exists: false } }] },
       ];
     } else if (req.user.userType === ROLES.ADMIN) {
       filter.$and = [...(filter.$and || []), noLrm];
