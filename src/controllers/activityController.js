@@ -54,6 +54,13 @@ function scopedQuery(user, extra = {}) {
   return { ...roleQuery(user), ...extra };
 }
 
+async function teamScopedActivityQuery(user, extra = {}) {
+  if (user.userType !== ROLES.LRM_TL) return scopedQuery(user, extra);
+  const team = await User.find({ userType: ROLES.LRM, reportsToUserId: user._id }).select("_id").lean();
+  const ids = team.map((member) => member._id);
+  return { ...extra, $or: [{ assignedByUserId: { $in: ids } }, { assignedToUserId: { $in: ids } }] };
+}
+
 function paginationOptions(query) {
   const page = Math.max(1, Number(query.page || 1));
   const limit = Math.min(100, Math.max(1, Number(query.limit || 25)));
@@ -125,7 +132,7 @@ async function addMeeting(req, res) {
 }
 
 async function listMeetings(req, res) {
-  const filter = scopedQuery(req.user, req.query.date ? { meetingDate: req.query.date } : {});
+  const filter = await teamScopedActivityQuery(req.user, req.query.date ? { meetingDate: req.query.date } : {});
   const meetings = await Meeting.find(filter).sort({ meetingDate: 1, createdAt: -1 }).limit(500);
   return res.json({ success: true, meetings });
 }

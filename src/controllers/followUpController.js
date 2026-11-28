@@ -1,11 +1,12 @@
 const FollowUp = require("../models/FollowUp");
 const Lead = require("../models/Lead");
+const User = require("../models/User");
 const { ROLES } = require("../utils/constants");
 const { LEAD_STATUSES } = require("../utils/leadConstants");
 
 function canSeeLead(user, lead) {
   if (user.userType === ROLES.ADMIN) return true;
-  if (user.userType === ROLES.LRM) return String(lead.assignedByUserId || "") === String(user._id) || String(lead.createdByUserId || "") === String(user._id);
+  if (user.userType === ROLES.LRM) return String(lead.lrmAssignedToUserId || lead.assignedByUserId || "") === String(user._id) || String(lead.createdByUserId || "") === String(user._id);
   if (user.userType === ROLES.LRM_TL) return true;
   if (user.userType === ROLES.SC) return String(lead.assignedToUserId || "") === String(user._id);
   return false;
@@ -49,9 +50,13 @@ async function addFollowUp(req, res) {
 async function listFollowUps(req, res) {
   const query = {};
   if (req.user.userType === ROLES.LRM) {
-    query.$or = [{ assignedByUserId: req.user._id }, { createdByUserId: req.user._id }];
+    query.$or = [{ lrmAssignedToUserId: req.user._id }, { assignedByUserId: req.user._id }, { createdByUserId: req.user._id }];
   }
-  if (req.user.userType === ROLES.LRM_TL) query.$or = [{}];
+  if (req.user.userType === ROLES.LRM_TL) {
+    const team = await User.find({ userType: ROLES.LRM, reportsToUserId: req.user._id }).select("_id").lean();
+    const ids = team.map((member) => member._id);
+    query.$or = [{ assignedByUserId: { $in: ids } }, { assignedToUserId: { $in: ids } }];
+  }
   if (req.user.userType === ROLES.SC) query.assignedToUserId = req.user._id;
   const followUps = await FollowUp.find(query).sort({ followUpDate: 1, createdAt: -1 });
   return res.json({ success: true, followUps });
