@@ -166,6 +166,19 @@ async function listLeads(req, res) {
       { source: regex }, { assignedTo: regex }, { assignedBy: regex }, { note: regex },
     ] }];
   }
+  // Apply the same operational filters for role-scoped /mine requests as the
+  // admin lead endpoint. Authorization remains the base filter above.
+  if (req.query.status) filter.leadStatus = req.query.status;
+  if (req.query.source) filter.source = req.query.source;
+  if (req.query.lrmStatus) filter.lrmStatus = req.query.lrmStatus;
+  if (req.query.assignedToUserId) filter.assignedToUserId = req.query.assignedToUserId;
+  if (req.query.meeting === "scheduled") {
+    filter.meetingDate = { $nin: [null, ""] };
+    filter.meetingStatus = { $ne: MEETING_STATUSES.DONE };
+  }
+  if (req.query.meeting === "done") filter.meetingStatus = MEETING_STATUSES.DONE;
+  if (req.query.meetingDateFrom || req.query.meetingDateTo) filter.meetingDate = { ...(filter.meetingDate || {}), ...(req.query.meetingDateFrom ? { $gte: req.query.meetingDateFrom } : {}), ...(req.query.meetingDateTo ? { $lte: req.query.meetingDateTo } : {}) };
+  if (req.query.followUpDateFrom || req.query.followUpDateTo) filter.followUpDate = { ...(req.query.followUpDateFrom ? { $gte: req.query.followUpDateFrom } : {}), ...(req.query.followUpDateTo ? { $lte: req.query.followUpDateTo } : {}) };
   if (req.query.unassignedSc === "true") {
     filter.$and = [...(filter.$and || []), { $or: [{ assignedToUserId: null }, { assignedToUserId: { $exists: false } }] }, { $or: [{ assignedTo: null }, { assignedTo: "" }, { assignedTo: { $exists: false } }] }, { lrmStatus: LRM_LEAD_STATUSES.NEW }];
     if (req.user.userType === ROLES.LRM_TL) {
