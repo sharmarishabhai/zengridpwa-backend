@@ -146,6 +146,7 @@ async function listLeads(req, res) {
     const lrmUsers = await User.find({ userType: ROLES.LRM, reportsToUserId: req.user._id }).select("_id").lean();
     const lrmIds = lrmUsers.map((user) => user._id);
     filter = {};
+    if (req.query.teamScoped === "true") filter.$or = [{ lrmAssignedToUserId: { $in: lrmIds } }, { assignedByUserId: { $in: lrmIds } }];
     if (req.query.lrmAssignedToUserId && lrmIds.some((id) => String(id) === String(req.query.lrmAssignedToUserId))) filter.$or = [{ lrmAssignedToUserId: req.query.lrmAssignedToUserId }, { assignedByUserId: req.query.lrmAssignedToUserId }];
     if (req.query.assignment === "unassigned") filter.$and = [{ $or: [{ lrmAssignedToUserId: null }, { lrmAssignedToUserId: { $exists: false } }] }, { $or: [{ assignedByUserId: null }, { assignedByUserId: { $exists: false } }] }];
     if (req.query.assignment === "assigned") filter.$or = [{ lrmAssignedToUserId: { $in: lrmIds } }, { assignedByUserId: { $in: lrmIds } }];
