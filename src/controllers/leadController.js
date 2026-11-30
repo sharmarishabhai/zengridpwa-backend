@@ -9,6 +9,29 @@ const { ROLES } = require("../utils/constants");
 const { LEAD_STATUSES, LRM_LEAD_STATUSES, MEETING_STATUSES, SOURCES } = require("../utils/leadConstants");
 const { logAudit } = require("../utils/audit");
 
+async function syncLeadMeeting(lead) {
+  if (!lead.meetingDate) return null;
+  const createdByUserId = lead.createdByUserId || lead.updatedByUserId || lead.assignedToUserId || lead.assignedByUserId;
+  if (!createdByUserId) return null;
+  return Meeting.findOneAndUpdate(
+    { leadId: lead._id, meetingDate: lead.meetingDate },
+    {
+      $set: {
+        leadName: lead.customerName,
+        phone: lead.phone,
+        assignedTo: lead.assignedTo || "",
+        assignedBy: lead.assignedBy || "",
+        assignedToUserId: lead.assignedToUserId || null,
+        assignedByUserId: lead.assignedByUserId || null,
+        meetingTime: lead.meetingTime || "",
+        meetingStatus: lead.meetingStatus || MEETING_STATUSES.ASSIGNED,
+      },
+      $setOnInsert: { createdByUserId },
+    },
+    { upsert: true, new: true, setDefaultsOnInsert: true }
+  );
+}
+
 function toLeadPayload(body) {
   return {
     customerName: body.customerName || body.Name || "",
@@ -330,6 +353,7 @@ async function updateLead(req, res) {
   });
   lead.updatedByUserId = req.user._id;
   await lead.save();
+  await syncLeadMeeting(lead);
   await logAudit({
     action: "lead.update",
     entityType: "Lead",
@@ -387,6 +411,7 @@ async function assignLead(req, res) {
   if (!lead.meetingStatus) lead.meetingStatus = MEETING_STATUSES.ASSIGNED;
   lead.updatedByUserId = req.user._id;
   await lead.save();
+  await syncLeadMeeting(lead);
   await logAudit({
     action: "lead.assign",
     entityType: "Lead",
