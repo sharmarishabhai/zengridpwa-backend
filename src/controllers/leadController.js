@@ -438,6 +438,7 @@ async function updateLeadStatus(req, res) {
   if (note !== undefined) lead.note = note;
   lead.updatedByUserId = req.user._id;
   await lead.save();
+  await syncLeadMeeting(lead);
   await logAudit({
     action: "lead.status",
     entityType: "Lead",
