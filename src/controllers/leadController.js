@@ -195,6 +195,10 @@ async function listLeads(req, res) {
   if (req.query.status) filter.leadStatus = req.query.status;
   if (req.query.source) filter.source = req.query.source;
   if (req.query.lrmStatus) filter.lrmStatus = req.query.lrmStatus;
+  // Unmarked means the LRM has not moved the lead beyond its initial status.
+  // Keep this as a server-side filter so the sidebar count and opened list
+  // always use the same role-scoped dataset.
+  if (req.query.unmarked === "true") filter.lrmStatus = LRM_LEAD_STATUSES.NEW;
   if (req.query.assignedToUserId) filter.assignedToUserId = req.query.assignedToUserId;
   if (req.query.meeting === "scheduled") {
     filter.meetingDate = { $nin: [null, ""] };
@@ -282,6 +286,7 @@ function buildLeadFilter(query = {}) {
     filter[field] = query[key];
   });
   if (query.lrmStatus) filter.lrmStatus = query.lrmStatus;
+  if (query.unmarked === "true") filter.lrmStatus = LRM_LEAD_STATUSES.NEW;
   if (query.hasMeeting === "true") filter.meetingDate = { $nin: [null, ""] };
   if (query.hasFollowUp === "true") filter.followUpDate = { $nin: [null, ""] };
   if (query.meeting === "scheduled") {
