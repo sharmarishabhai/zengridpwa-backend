@@ -369,6 +369,12 @@ async function updateLead(req, res) {
       return res.status(403).json({ success: false, message: "You can assign only to LRMs in your team" });
     }
     payload.assignedBy = `${assignedByUser.firstName} ${assignedByUser.lastName}`.trim();
+    // `assignedByUserId` is the legacy field used by the admin edit form,
+    // while `lrmAssignedToUserId` is the canonical field used by listing,
+    // counts and role-scoped queries. Keep both in sync when an admin changes
+    // the LRM, otherwise the UI continues to resolve the previous owner.
+    payload.lrmAssignedToUserId = assignedByUser._id;
+    payload.lrmAssignedByUserId = req.user._id;
   }
   Object.keys(payload).forEach((k) => {
     if (payload[k] !== undefined && payload[k] !== "") lead[k] = payload[k];
