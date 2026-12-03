@@ -7,6 +7,7 @@ const {
   listLeads,
   listAllLeads,
   getLeadById,
+  getLeadRemarks,
   updateLead,
   assignLead,
   updateLeadStatus,
@@ -27,6 +28,7 @@ router.patch("/lrm-assign", protect, authorizeRoles(ROLES.ADMIN, ROLES.LRM_TL), 
 router.get("/search", protect, authorizeRoles(ROLES.ADMIN, ROLES.LRM, ROLES.LRM_TL, ROLES.SC), asyncHandler(searchLeads));
 router.get("/mine", protect, authorizeRoles(ROLES.ADMIN, ROLES.LRM, ROLES.LRM_TL, ROLES.SC), asyncHandler(listLeads));
 router.get("/:id", protect, authorizeRoles(ROLES.ADMIN, ROLES.LRM, ROLES.LRM_TL, ROLES.SC), asyncHandler(getLeadById));
+router.get("/:id/remarks", protect, authorizeRoles(ROLES.ADMIN, ROLES.LRM, ROLES.LRM_TL, ROLES.SC), asyncHandler(getLeadRemarks));
 router.patch("/:id", protect, authorizeRoles(ROLES.ADMIN, ROLES.LRM, ROLES.LRM_TL), asyncHandler(updateLead));
 router.patch("/:id/assign", protect, authorizeRoles(ROLES.ADMIN, ROLES.LRM, ROLES.LRM_TL), asyncHandler(assignLead));
 router.patch("/:id/status", protect, authorizeRoles(ROLES.ADMIN, ROLES.LRM, ROLES.LRM_TL, ROLES.SC), asyncHandler(updateLeadStatus));

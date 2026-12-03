@@ -5,6 +5,7 @@ const Quote = require("../models/Quote");
 const Payment = require("../models/Payment");
 const GstInvoice = require("../models/GstInvoice");
 const User = require("../models/User");
+const AuditLog = require("../models/AuditLog");
 const { ROLES } = require("../utils/constants");
 const { LEAD_STATUSES, LRM_LEAD_STATUSES, MEETING_STATUSES, SOURCES } = require("../utils/leadConstants");
 const { logAudit } = require("../utils/audit");
@@ -327,6 +328,22 @@ async function getLeadById(req, res) {
   return res.json({ success: true, lead });
 }
 
+async function getLeadRemarks(req, res) {
+  const lead = await Lead.findById(req.params.id).lean();
+  if (!lead) return res.status(404).json({ success: false, message: "Lead not found" });
+  if (!canSeeLead(req.user, lead)) return res.status(403).json({ success: false, message: "Forbidden" });
+  const logs = await AuditLog.find({ entityType: "Lead", entityId: lead._id })
+    .sort({ createdAt: -1 }).limit(100)
+    .populate("actorUserId", "firstName lastName userType").lean();
+  const remarks = logs.filter((log) => log.after && log.after.note && log.after.note !== log.before?.note).map((log) => ({
+    note: log.after.note,
+    createdAt: log.createdAt,
+    actor: log.actorUserId ? `${log.actorUserId.firstName || ""} ${log.actorUserId.lastName || ""}`.trim() : "Unknown",
+    actorRole: log.actorRole,
+  }));
+  return res.json({ success: true, remarks });
+}
+
 async function updateLead(req, res) {
   const lead = await Lead.findById(req.params.id);
   if (!lead) return res.status(404).json({ success: false, message: "Lead not found" });
@@ -584,6 +601,7 @@ module.exports = {
   listLeads,
   listAllLeads,
   getLeadById,
+  getLeadRemarks,
   updateLead,
   assignLead,
   updateLeadStatus,
