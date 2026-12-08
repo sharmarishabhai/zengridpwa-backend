@@ -132,7 +132,12 @@ async function addMeeting(req, res) {
 }
 
 async function listMeetings(req, res) {
-  const filter = await teamScopedActivityQuery(req.user, req.query.date ? { meetingDate: req.query.date } : {});
+  const dateFilter = req.query.date
+    ? { meetingDate: req.query.date }
+    : (req.query.dateFrom || req.query.dateTo)
+      ? { meetingDate: { ...(req.query.dateFrom ? { $gte: req.query.dateFrom } : {}), ...(req.query.dateTo ? { $lte: req.query.dateTo } : {}) } }
+      : {};
+  const filter = await teamScopedActivityQuery(req.user, dateFilter);
   if (req.query.q) {
     const regex = new RegExp(String(req.query.q).trim().replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), "i");
     filter.$and = [...(filter.$and || []), { $or: [{ leadName: regex }, { phone: regex }] }];
