@@ -153,20 +153,34 @@ async function updateMeetingDone(req, res) {
   if (!canUseLead(req.user, lead)) return res.status(403).json({ success: false, message: "Forbidden" });
   const { outcome, remarks = "", followUpDate = "", followUpTime = "" } = req.body;
   if (!outcome) return res.status(400).json({ success: false, message: "outcome is required" });
-  const meeting = await Meeting.create({
+  // Complete the existing scheduled/started meeting instead of creating a
+  // second record. Creating a new record leaves the old "started" meeting
+  // visible in the SC queue, so the UI keeps showing "End Meeting".
+  let meeting = await Meeting.findOne({
     leadId: lead._id,
-    leadName: lead.customerName,
-    phone: lead.phone,
-    assignedTo: lead.assignedTo,
-    assignedBy: lead.assignedBy,
-    assignedToUserId: lead.assignedToUserId,
-    assignedByUserId: lead.assignedByUserId,
-    meetingDate: lead.meetingDate || new Date().toISOString().slice(0, 10),
-    meetingTime: lead.meetingTime || "",
-    meetingStatus: MEETING_STATUSES.DONE,
-    note: remarks,
-    createdByUserId: req.user._id,
-  });
+    meetingStatus: { $ne: MEETING_STATUSES.DONE },
+  }).sort({ createdAt: -1 });
+  if (meeting) {
+    meeting.meetingStatus = MEETING_STATUSES.DONE;
+    meeting.note = remarks || meeting.note || "";
+    meeting.updatedAt = new Date();
+    await meeting.save();
+  } else {
+    meeting = await Meeting.create({
+      leadId: lead._id,
+      leadName: lead.customerName,
+      phone: lead.phone,
+      assignedTo: lead.assignedTo,
+      assignedBy: lead.assignedBy,
+      assignedToUserId: lead.assignedToUserId,
+      assignedByUserId: lead.assignedByUserId,
+      meetingDate: lead.meetingDate || new Date().toISOString().slice(0, 10),
+      meetingTime: lead.meetingTime || "",
+      meetingStatus: MEETING_STATUSES.DONE,
+      note: remarks,
+      createdByUserId: req.user._id,
+    });
+  }
   lead.meetingStatus = MEETING_STATUSES.DONE;
   lead.leadStatus = outcome;
   if (followUpDate) lead.followUpDate = followUpDate;
