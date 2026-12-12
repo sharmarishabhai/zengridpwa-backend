@@ -17,6 +17,11 @@ const userSchema = new mongoose.Schema(
     createdBy: { type: mongoose.Schema.Types.ObjectId, ref: "User", default: null },
     reportsToUserId: { type: mongoose.Schema.Types.ObjectId, ref: "User", default: null, index: true },
     lastLoginAt: { type: Date, default: null },
+    loginOtpChallengeId: { type: String, select: false, default: "" },
+    loginOtpHash: { type: String, select: false, default: "" },
+    loginOtpExpiresAt: { type: Date, select: false, default: null },
+    loginOtpAttempts: { type: Number, select: false, default: 0 },
+    loginOtpLastSentAt: { type: Date, select: false, default: null },
     performanceTargets: {
       meetingsScheduled: { type: Number, default: 0 },
       meetingsDone: { type: Number, default: 0 },
