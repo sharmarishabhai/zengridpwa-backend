@@ -32,6 +32,8 @@ const LRM_LEAD_STATUSES = {
   COLD: "Cold",
   JUNK: "Junk",
   WON: "Won",
+  FOLLOW_UP: "Follow Up",
+  INSTALLED_PLANT: "Installed plant",
 };
 
 module.exports = { LEAD_STATUSES, LRM_LEAD_STATUSES, MEETING_STATUSES, SOURCES };
