@@ -69,7 +69,11 @@ async function login(req, res) {
     return res.status(401).json({ success: false, message: "Invalid credentials" });
   }
 
-  const validPassword = await user.comparePassword(String(password || ""));
+  // Keep compatibility with existing accounts created under the legacy login
+  // behavior, which accepted the entered short password plus "@123".
+  const candidates = [String(password || "")];
+  if (candidates[0].length > 0 && candidates[0].length < 6) candidates.push(`${candidates[0]}@123`);
+  const validPassword = (await Promise.all(candidates.map((candidate) => user.comparePassword(candidate)))).some(Boolean);
   if (!validPassword) {
     return res.status(401).json({ success: false, message: "Invalid credentials" });
   }
