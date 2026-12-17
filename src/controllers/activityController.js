@@ -486,7 +486,7 @@ async function teamPerformance(req, res) {
   const [leads, reports, users] = await Promise.all([
     Lead.find(monthLeadFilter).select("assignedTo assignedBy assignedToUserId assignedByUserId lrmAssignedToUserId leadStatus meetingStatus meetingDate updatedAt"),
     DailyReport.find(reportFilter).sort({ reportDate: -1 }),
-    User.find(req.user.userType === ROLES.LRM_TL ? { _id: { $in: teamIds }, status: "active" } : req.user.userType === ROLES.LRM ? { _id: req.user._id, status: "active" } : { userType: { $in: [ROLES.LRM, ROLES.LRM_TL] }, status: "active" }).select("firstName lastName userType performanceTargets").lean(),
+    User.find(req.user.userType === ROLES.LRM_TL ? { _id: { $in: teamIds }, status: "active" } : req.user.userType === ROLES.LRM ? { _id: req.user._id, status: "active" } : req.query.scope === "lrm" ? { userType: ROLES.LRM, status: "active" } : { userType: { $in: [ROLES.LRM, ROLES.LRM_TL] }, status: "active" }).select("firstName lastName userType performanceTargets").lean(),
   ]);
   const scMap = new Map();
   const lrmMap = new Map();
@@ -536,7 +536,7 @@ async function lrmDashboard(req, res) { return dashboardSummary(req, res); }
 async function lrmTlDashboard(req, res) { return dashboardSummary(req, res); }
 async function adminDashboard(req, res) { return dashboardSummary(req, res); }
 async function myPerformance(req, res) { return teamPerformance(req, res); }
-async function lrmPerformance(req, res) { return teamPerformance(req, res); }
+async function lrmPerformance(req, res) { req.query.scope = "lrm"; return teamPerformance(req, res); }
 async function teamPerformanceForLrmTl(req, res) { return teamPerformance(req, res); }
 async function adminPerformance(req, res) { return teamPerformance(req, res); }
 
