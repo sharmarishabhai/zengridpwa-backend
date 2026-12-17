@@ -495,11 +495,12 @@ async function teamPerformance(req, res) {
     // A lead without a meeting date must not count as a meeting in all-time
     // mode. The selected period is based on the meeting date, not on when the
     // lead was last edited.
-    const meetingInMonth = Boolean(lead.meetingDate) && (allTime || String(lead.meetingDate).slice(0, 7) === requestedMonth);
-    // A performance month's conversion belongs to leads whose meeting happened
-    // in that month. Using updatedAt made old/current lead edits disappear
-    // from the month in which the meeting actually converted.
-    const closedInMonth = meetingInMonth && lead.meetingStatus === MEETING_STATUSES.DONE && lead.leadStatus === LEAD_STATUSES.WON;
+    const meetingInPeriod = Boolean(lead.meetingDate) && (allTime || String(lead.meetingDate).slice(0, 7) === requestedMonth);
+    const meetingDoneInPeriod = meetingInPeriod && lead.meetingStatus === MEETING_STATUSES.DONE;
+    // Leads do not have a dedicated closedAt field yet. Use the status-change
+    // timestamp when available, while accepting the meeting date for legacy
+    // records whose order was closed from the meeting workflow.
+    const closedInPeriod = lead.leadStatus === LEAD_STATUSES.WON && (allTime || String(lead.updatedAt || "").slice(0, 7) === requestedMonth || String(lead.meetingDate || "").slice(0, 7) === requestedMonth);
     const scKey = String(lead.assignedToUserId || lead.assignedTo || "unassigned");
     const lrmKey = String(lead.lrmAssignedToUserId || lead.assignedByUserId || lead.assignedBy || "unassigned");
     if (!scMap.has(scKey)) scMap.set(scKey, { name: lead.assignedTo || "Unassigned", totalAssigned: 0, meetingsDone: 0, ordersClosed: 0 });
@@ -509,22 +510,24 @@ async function teamPerformance(req, res) {
       lrmMap.set(lrmKey, { userId: lead.lrmAssignedToUserId || lead.assignedByUserId || null, name: lead.assignedBy || "", totalCalls: 0, connectedCalls: 0, meetingsScheduled: 0, meetingsDone: 0, ordersClosed: 0 });
     }
     const sc = scMap.get(scKey);
-    if (meetingInMonth || closedInMonth) sc.totalAssigned += 1;
-    if (meetingInMonth && lead.meetingStatus === MEETING_STATUSES.DONE) sc.meetingsDone += 1;
-    if (closedInMonth) sc.ordersClosed += 1;
-    // LRM activity metrics come from the daily reports below. Do not add
-    // lead-derived meeting/order values here as that duplicates submitted
-    // report counts and makes every LRM performance view inaccurate.
+    if (meetingInPeriod || closedInPeriod) sc.totalAssigned += 1;
+    if (meetingDoneInPeriod) sc.meetingsDone += 1;
+    if (closedInPeriod) sc.ordersClosed += 1;
+    const lrm = lrmMap.get(lrmKey);
+    if (lrm) {
+      if (meetingInPeriod) lrm.meetingsScheduled += 1;
+      if (meetingDoneInPeriod) lrm.meetingsDone += 1;
+      if (closedInPeriod) lrm.ordersClosed += 1;
+    }
   });
   reports.forEach((report) => {
     const key = String(report.lrmUserId);
     if (!lrmMap.has(key)) lrmMap.set(key, { userId: report.lrmUserId, name: report.lrmName, totalCalls: 0, connectedCalls: 0, meetingsScheduled: 0, meetingsDone: 0, ordersClosed: 0 });
     const row = lrmMap.get(key);
-    row.totalCalls += report.totalCalls;
-    row.connectedCalls += report.connectedCalls;
-    row.meetingsScheduled += report.meetingsScheduled;
-    row.meetingsDone += report.meetingsDone;
-    row.ordersClosed += report.ordersClosed;
+    // Calls are entered in Daily Reports. Meetings and orders are derived
+    // from leads above so manually typed report values cannot duplicate them.
+    row.totalCalls += Number(report.totalCalls || 0);
+    row.connectedCalls += Number(report.connectedCalls || 0);
   });
   return res.json({
     success: true,
