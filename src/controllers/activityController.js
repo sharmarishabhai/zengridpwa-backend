@@ -429,17 +429,18 @@ async function saveDailyReport(req, res) {
     return res.status(403).json({ success: false, message: "Forbidden" });
   }
   const reportDate = req.body.reportDate || new Date().toISOString().slice(0, 10);
+  const metric = (value) => Math.max(0, Math.floor(Number(value) || 0));
   const report = await DailyReport.findOneAndUpdate(
     { reportDate, lrmUserId: targetUserId },
     {
       reportDate,
       lrmUserId: targetUserId,
       lrmName: req.body.lrmName || `${req.user.firstName} ${req.user.lastName}`.trim(),
-      totalCalls: Number(req.body.totalCalls || 0),
-      connectedCalls: Number(req.body.connectedCalls || 0),
-      meetingsScheduled: Number(req.body.meetingsScheduled || 0),
-      meetingsDone: Number(req.body.meetingsDone || 0),
-      ordersClosed: Number(req.body.ordersClosed || 0),
+      totalCalls: metric(req.body.totalCalls),
+      connectedCalls: metric(req.body.connectedCalls),
+      meetingsScheduled: metric(req.body.meetingsScheduled),
+      meetingsDone: metric(req.body.meetingsDone),
+      ordersClosed: metric(req.body.ordersClosed),
       note: req.body.note || "",
     },
     { upsert: true, new: true, setDefaultsOnInsert: true }
@@ -487,7 +488,10 @@ async function teamPerformance(req, res) {
   const lrmMap = new Map();
   users.forEach((user) => lrmMap.set(String(user._id), { userId: user._id, role: user.userType, name: `${user.firstName} ${user.lastName}`.trim(), totalCalls: 0, connectedCalls: 0, meetingsScheduled: 0, meetingsDone: 0, ordersClosed: 0 }));
   leads.forEach((lead) => {
-    const meetingInMonth = allTime || String(lead.meetingDate || "").slice(0, 7) === requestedMonth;
+    // A lead without a meeting date must not count as a meeting in all-time
+    // mode. The selected period is based on the meeting date, not on when the
+    // lead was last edited.
+    const meetingInMonth = Boolean(lead.meetingDate) && (allTime || String(lead.meetingDate).slice(0, 7) === requestedMonth);
     // A performance month's conversion belongs to leads whose meeting happened
     // in that month. Using updatedAt made old/current lead edits disappear
     // from the month in which the meeting actually converted.
@@ -500,10 +504,9 @@ async function teamPerformance(req, res) {
     if (meetingInMonth || closedInMonth) sc.totalAssigned += 1;
     if (meetingInMonth && lead.meetingStatus === MEETING_STATUSES.DONE) sc.meetingsDone += 1;
     if (closedInMonth) sc.ordersClosed += 1;
-    const lrm = lrmMap.get(lrmKey);
-    if (meetingInMonth) lrm.meetingsScheduled += 1;
-    if (meetingInMonth && lead.meetingStatus === MEETING_STATUSES.DONE) lrm.meetingsDone += 1;
-    if (closedInMonth) lrm.ordersClosed += 1;
+    // LRM activity metrics come from the daily reports below. Do not add
+    // lead-derived meeting/order values here as that duplicates submitted
+    // report counts and makes every LRM performance view inaccurate.
   });
   reports.forEach((report) => {
     const key = String(report.lrmUserId);
