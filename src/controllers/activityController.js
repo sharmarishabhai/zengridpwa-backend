@@ -58,7 +58,7 @@ async function teamScopedActivityQuery(user, extra = {}) {
   if (user.userType !== ROLES.LRM_TL) return scopedQuery(user, extra);
   const team = await User.find({ userType: ROLES.LRM, reportsToUserId: user._id }).select("_id").lean();
   const ids = team.map((member) => member._id);
-  return { ...extra, $or: [{ assignedByUserId: { $in: ids } }, { assignedToUserId: { $in: ids } }] };
+  return { ...extra, $or: [{ lrmAssignedToUserId: { $in: ids } }, { assignedByUserId: { $in: ids } }, { createdByUserId: { $in: ids } }, { assignedToUserId: { $in: ids } }] };
 }
 
 function paginationOptions(query) {
@@ -79,7 +79,7 @@ function paginationMeta(total, page, limit) {
 function canUseLead(user, lead) {
   if (user.userType === ROLES.ADMIN) return true;
   if (user.userType === ROLES.LRM) {
-    return String(lead.assignedByUserId || "") === String(user._id) || String(lead.createdByUserId || "") === String(user._id);
+    return String(lead.lrmAssignedToUserId || lead.assignedByUserId || lead.createdByUserId || "") === String(user._id);
   }
   if (user.userType === ROLES.LRM_TL) return true;
   if (user.userType === ROLES.SC) return String(lead.assignedToUserId || "") === String(user._id);
@@ -369,7 +369,7 @@ async function dashboardSummary(req, res) {
   if (req.user.userType === ROLES.LRM_TL) {
     const team = await User.find({ userType: ROLES.LRM, reportsToUserId: req.user._id }).select("_id").lean();
     const teamIds = team.map((member) => member._id);
-    metricQuery = { $or: [{ lrmAssignedToUserId: { $in: teamIds } }, { assignedByUserId: { $in: teamIds } }] };
+    metricQuery = { $or: [{ lrmAssignedToUserId: { $in: teamIds } }, { assignedByUserId: { $in: teamIds } }, { createdByUserId: { $in: teamIds } }] };
   }
   const FollowUp = require("../models/FollowUp");
   const today = new Date().toISOString().slice(0, 10);
@@ -393,7 +393,7 @@ async function dashboardSummary(req, res) {
   ]);
 
   const monthlyLeads = Object.fromEntries(monthlyLeadRows.map((row) => [row._id, row.count]));
-  let assignedQuery = { ...query, assignedByUserId: { $ne: null } };
+  let assignedQuery = { ...query, $or: [{ lrmAssignedToUserId: { $ne: null } }, { assignedByUserId: { $ne: null } }, { createdByUserId: { $ne: null } }] };
   if (req.user.userType === ROLES.LRM_TL) {
     assignedQuery = metricQuery;
   }
@@ -473,8 +473,8 @@ async function teamPerformance(req, res) {
     teamIds = [req.user._id, ...team.map((u) => u._id)];
   }
   const leadFilter = req.user.userType === ROLES.LRM
-    ? { $or: [{ assignedByUserId: req.user._id }, { createdByUserId: req.user._id }] }
-    : req.user.userType === ROLES.LRM_TL ? { $or: [{ assignedByUserId: { $in: teamIds } }, { lrmAssignedToUserId: { $in: teamIds } }] }
+    ? { $or: [{ lrmAssignedToUserId: req.user._id }, { assignedByUserId: req.user._id }, { createdByUserId: req.user._id }] }
+    : req.user.userType === ROLES.LRM_TL ? { $or: [{ lrmAssignedToUserId: { $in: teamIds } }, { assignedByUserId: { $in: teamIds } }, { createdByUserId: { $in: teamIds } }] }
     : {};
   const monthLeadFilter = leadFilter;
   const reportFilter = req.user.userType === ROLES.LRM ? { lrmUserId: req.user._id } : req.user.userType === ROLES.LRM_TL ? { lrmUserId: { $in: teamIds } } : {};
