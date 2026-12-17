@@ -14,16 +14,30 @@ const {
   verifyGstNumber,
   listGstInvoices,
   dashboardSummary,
+  lrmDashboard,
+  lrmTlDashboard,
+  adminDashboard,
   saveDailyReport,
   listDailyReports,
   teamPerformance,
+  myPerformance,
+  lrmPerformance,
+  teamPerformanceForLrmTl,
+  adminPerformance,
 } = require("../controllers/activityController");
 
 const router = express.Router();
 
 router.get("/summary", protect, authorizeRoles(ROLES.ADMIN, ROLES.LRM, ROLES.LRM_TL, ROLES.SC), asyncHandler(dashboardSummary));
+router.get("/dashboard/lrm", protect, authorizeRoles(ROLES.LRM), asyncHandler(lrmDashboard));
+router.get("/dashboard/lrm-tl", protect, authorizeRoles(ROLES.LRM_TL), asyncHandler(lrmTlDashboard));
+router.get("/dashboard/admin", protect, authorizeRoles(ROLES.ADMIN), asyncHandler(adminDashboard));
 
 router.get("/performance", protect, authorizeRoles(ROLES.ADMIN, ROLES.LRM, ROLES.LRM_TL), asyncHandler(teamPerformance));
+router.get("/performance/me", protect, authorizeRoles(ROLES.LRM), asyncHandler(myPerformance));
+router.get("/performance/lrm", protect, authorizeRoles(ROLES.ADMIN), asyncHandler(lrmPerformance));
+router.get("/performance/team", protect, authorizeRoles(ROLES.LRM_TL), asyncHandler(teamPerformanceForLrmTl));
+router.get("/performance/admin", protect, authorizeRoles(ROLES.ADMIN), asyncHandler(adminPerformance));
 router.post("/daily-reports", protect, authorizeRoles(ROLES.ADMIN, ROLES.LRM, ROLES.LRM_TL), asyncHandler(saveDailyReport));
 router.get("/daily-reports", protect, authorizeRoles(ROLES.ADMIN, ROLES.LRM, ROLES.LRM_TL), asyncHandler(listDailyReports));
 

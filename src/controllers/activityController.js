@@ -397,7 +397,11 @@ async function dashboardSummary(req, res) {
   if (req.user.userType === ROLES.LRM_TL) {
     assignedQuery = metricQuery;
   }
-  const totalAssignedLeads = await Lead.countDocuments(assignedQuery);
+  const [totalAssignedLeads, assignedToSc, unassignedToSc] = await Promise.all([
+    Lead.countDocuments(assignedQuery),
+    Lead.countDocuments({ ...metricQuery, assignedToUserId: { $ne: null } }),
+    Lead.countDocuments({ ...metricQuery, $or: [{ assignedToUserId: null }, { assignedToUserId: { $exists: false } }] }),
+  ]);
   const monthlyRevenue = Object.fromEntries(monthlyPaymentRows.filter((row) => row._id).map((row) => [row._id, row.amount]));
   const leadStatus = Object.fromEntries(leadStatusRows.map((row) => [row._id, row.count]));
   const totals = paymentTotals[0] || { revenueTotal: 0, pendingAmount: 0 };
@@ -405,7 +409,7 @@ async function dashboardSummary(req, res) {
     success: true,
     summary: {
       totalLeads, totalFollowUps, followUpsToday, overdueFollowUps, meetingsTotal, meetingsDone,
-      totalQuotes, totalPayments, totalGstInvoices, totalAssignedLeads,
+      totalQuotes, totalPayments, totalGstInvoices, totalAssignedLeads, assignedToSc, unassignedToSc,
       revenueTotal: totals.revenueTotal || 0,
       pendingAmount: totals.pendingAmount || 0,
       won,
@@ -525,6 +529,17 @@ async function teamPerformance(req, res) {
   });
 }
 
+// Role-specific entry points keep the API contract explicit for each
+// workspace. The shared calculators remain centralized so counts cannot drift
+// between dashboard variants.
+async function lrmDashboard(req, res) { return dashboardSummary(req, res); }
+async function lrmTlDashboard(req, res) { return dashboardSummary(req, res); }
+async function adminDashboard(req, res) { return dashboardSummary(req, res); }
+async function myPerformance(req, res) { return teamPerformance(req, res); }
+async function lrmPerformance(req, res) { return teamPerformance(req, res); }
+async function teamPerformanceForLrmTl(req, res) { return teamPerformance(req, res); }
+async function adminPerformance(req, res) { return teamPerformance(req, res); }
+
 module.exports = {
   addMeeting,
   listMeetings,
@@ -537,7 +552,14 @@ module.exports = {
   verifyGstNumber,
   listGstInvoices,
   dashboardSummary,
+  lrmDashboard,
+  lrmTlDashboard,
+  adminDashboard,
   saveDailyReport,
   listDailyReports,
   teamPerformance,
+  myPerformance,
+  lrmPerformance,
+  teamPerformanceForLrmTl,
+  adminPerformance,
 };
