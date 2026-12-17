@@ -503,7 +503,11 @@ async function teamPerformance(req, res) {
     const scKey = String(lead.assignedToUserId || lead.assignedTo || "unassigned");
     const lrmKey = String(lead.lrmAssignedToUserId || lead.assignedByUserId || lead.assignedBy || "unassigned");
     if (!scMap.has(scKey)) scMap.set(scKey, { name: lead.assignedTo || "Unassigned", totalAssigned: 0, meetingsDone: 0, ordersClosed: 0 });
-    if (!lrmMap.has(lrmKey)) lrmMap.set(lrmKey, { userId: lead.lrmAssignedToUserId || lead.assignedByUserId || null, name: lead.assignedBy || "Unassigned", totalCalls: 0, connectedCalls: 0, meetingsScheduled: 0, meetingsDone: 0, ordersClosed: 0 });
+    // Performance lists are user lists, not a dump of orphaned lead records.
+    // Never manufacture an "Unassigned" LRM row for the admin/TL reports.
+    if (!lrmMap.has(lrmKey) && lrmKey !== "unassigned") {
+      lrmMap.set(lrmKey, { userId: lead.lrmAssignedToUserId || lead.assignedByUserId || null, name: lead.assignedBy || "", totalCalls: 0, connectedCalls: 0, meetingsScheduled: 0, meetingsDone: 0, ordersClosed: 0 });
+    }
     const sc = scMap.get(scKey);
     if (meetingInMonth || closedInMonth) sc.totalAssigned += 1;
     if (meetingInMonth && lead.meetingStatus === MEETING_STATUSES.DONE) sc.meetingsDone += 1;
