@@ -483,12 +483,15 @@ async function teamPerformance(req, res) {
   const monthLeadFilter = leadFilter;
   const reportFilter = req.user.userType === ROLES.LRM ? { lrmUserId: req.user._id } : req.user.userType === ROLES.LRM_TL ? { lrmUserId: { $in: teamIds } } : {};
   if (!allTime) reportFilter.reportDate = { $gte: monthStart, $lt: monthEnd };
-  const [leads, reports, users] = await Promise.all([
+  const [leads, reports, users, scUsers] = await Promise.all([
     Lead.find(monthLeadFilter).select("assignedTo assignedBy assignedToUserId assignedByUserId lrmAssignedToUserId leadStatus meetingStatus meetingDate updatedAt"),
     DailyReport.find(reportFilter).sort({ reportDate: -1 }),
     User.find(req.user.userType === ROLES.LRM_TL ? { _id: { $in: teamIds }, status: "active" } : req.user.userType === ROLES.LRM ? { _id: req.user._id, status: "active" } : req.query.scope === "lrm" ? { userType: ROLES.LRM, status: "active" } : { userType: { $in: [ROLES.LRM, ROLES.LRM_TL] }, status: "active" }).select("firstName lastName userType performanceTargets").lean(),
+    User.find(req.user.userType === ROLES.ADMIN ? { userType: ROLES.SC, status: "active" } : { _id: null }).select("_id firstName lastName").lean(),
   ]);
-  const scMap = new Map();
+  const scById = new Map(scUsers.map((user) => [String(user._id), user]));
+  const scByName = new Map(scUsers.map((user) => [`${user.firstName} ${user.lastName}`.trim().toLowerCase(), user]));
+  const scMap = new Map(scUsers.map((user) => [String(user._id), { userId: user._id, name: `${user.firstName} ${user.lastName}`.trim(), totalAssigned: 0, meetingsDone: 0, ordersClosed: 0 }]));
   const lrmMap = new Map();
   users.forEach((user) => lrmMap.set(String(user._id), { userId: user._id, role: user.userType, name: `${user.firstName} ${user.lastName}`.trim(), totalCalls: 0, connectedCalls: 0, meetingsScheduled: 0, meetingsDone: 0, ordersClosed: 0 }));
   leads.forEach((lead) => {
@@ -501,18 +504,22 @@ async function teamPerformance(req, res) {
     // timestamp when available, while accepting the meeting date for legacy
     // records whose order was closed from the meeting workflow.
     const closedInPeriod = lead.leadStatus === LEAD_STATUSES.WON && (allTime || String(lead.updatedAt || "").slice(0, 7) === requestedMonth || String(lead.meetingDate || "").slice(0, 7) === requestedMonth);
-    const scKey = String(lead.assignedToUserId || lead.assignedTo || "unassigned");
+    const assignedSc = (lead.assignedToUserId && scById.get(String(lead.assignedToUserId))) || scByName.get(String(lead.assignedTo || "").trim().toLowerCase());
+    // Only actual SC accounts belong in SC Performance. Legacy free-text
+    // values can contain LRM names and must not create SC rows.
+    const scKey = assignedSc ? String(assignedSc._id) : "";
     const lrmKey = String(lead.lrmAssignedToUserId || lead.assignedByUserId || lead.assignedBy || "unassigned");
-    if (!scMap.has(scKey)) scMap.set(scKey, { name: lead.assignedTo || "Unassigned", totalAssigned: 0, meetingsDone: 0, ordersClosed: 0 });
     // Performance lists are user lists, not a dump of orphaned lead records.
     // Never manufacture an "Unassigned" LRM row for the admin/TL reports.
     if (!lrmMap.has(lrmKey) && lrmKey !== "unassigned") {
       lrmMap.set(lrmKey, { userId: lead.lrmAssignedToUserId || lead.assignedByUserId || null, name: lead.assignedBy || "", totalCalls: 0, connectedCalls: 0, meetingsScheduled: 0, meetingsDone: 0, ordersClosed: 0 });
     }
-    const sc = scMap.get(scKey);
-    if (meetingInPeriod || closedInPeriod) sc.totalAssigned += 1;
-    if (meetingDoneInPeriod) sc.meetingsDone += 1;
-    if (closedInPeriod) sc.ordersClosed += 1;
+    const sc = scKey ? scMap.get(scKey) : null;
+    if (sc) {
+      if (meetingInPeriod || closedInPeriod) sc.totalAssigned += 1;
+      if (meetingDoneInPeriod) sc.meetingsDone += 1;
+      if (closedInPeriod) sc.ordersClosed += 1;
+    }
     const lrm = lrmMap.get(lrmKey);
     if (lrm) {
       if (meetingInPeriod) lrm.meetingsScheduled += 1;
