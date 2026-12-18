@@ -27,6 +27,10 @@ router.get("/dashboard/lrm", protect, authorizeRoles(ROLES.LRM), asyncHandler(lr
 router.get("/dashboard/lrm-tl", protect, authorizeRoles(ROLES.LRM_TL), asyncHandler(lrmTlDashboard));
 router.get("/dashboard/admin", protect, authorizeRoles(ROLES.ADMIN), asyncHandler(adminDashboard));
 router.get("/leads", protect, authorizeRoles(...allUsers), asyncHandler(roleLeadList));
+// Dedicated Admin LRM workspace endpoint. It intentionally reuses the
+// canonical all-leads query/filter implementation so counts and rows cannot
+// drift between the management page and the rest of Admin lead views.
+router.get("/lrm-management", protect, authorizeRoles(ROLES.ADMIN), asyncHandler(listAllLeads));
 router.get("/fresh-leads", protect, authorizeRoles(...allUsers), asyncHandler(freshLeadList));
 router.get("/performance", protect, authorizeRoles(ROLES.ADMIN, ROLES.LRM, ROLES.LRM_TL), asyncHandler(teamPerformance));
 router.get("/performance/me", protect, authorizeRoles(ROLES.LRM), asyncHandler(myPerformance));
