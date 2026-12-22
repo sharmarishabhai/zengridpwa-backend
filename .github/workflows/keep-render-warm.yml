@@ -11,4 +11,4 @@ jobs:
     timeout-minutes: 2
     steps:
       - name: Ping Render health endpoint
-        run: curl --fail --silent --show-error --max-time 30 https://zengridpwa-backend.onrender.com/api/health
+        run: curl --fail --silent --show-error --max-time 30 https://api.zengridsolar.com/api/health
