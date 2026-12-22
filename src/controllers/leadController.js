@@ -288,6 +288,31 @@ function buildLeadFilter(query = {}) {
   });
   if (query.lrmStatus) filter.lrmStatus = query.lrmStatus;
   if (query.unmarked === "true") filter.lrmStatus = LRM_LEAD_STATUSES.NEW;
+  // LRM management tabs use both the canonical owner field and the legacy
+  // assignedByUserId field. Keep their server-side filter identical to the
+  // role-scoped lead listing so rows and bucket counts stay consistent.
+  if (query.assignment === "unassigned") {
+    filter.$and = [
+      ...(filter.$and || []),
+      { $or: [{ lrmAssignedToUserId: null }, { lrmAssignedToUserId: { $exists: false } }] },
+      { $or: [{ assignedByUserId: null }, { assignedByUserId: { $exists: false } }] },
+    ];
+  }
+  if (query.assignment === "assigned") {
+    filter.$and = [
+      ...(filter.$and || []),
+      { $or: [
+        { lrmAssignedToUserId: { $exists: true, $nin: [null, ""] } },
+        { assignedByUserId: { $exists: true, $nin: [null, ""] } },
+      ] },
+    ];
+  }
+  if (query.lrmAssignedToUserId) {
+    filter.$and = [
+      ...(filter.$and || []),
+      { $or: [{ lrmAssignedToUserId: query.lrmAssignedToUserId }, { assignedByUserId: query.lrmAssignedToUserId }] },
+    ];
+  }
   if (query.hasMeeting === "true") filter.meetingDate = { $nin: [null, ""] };
   if (query.hasFollowUp === "true") filter.followUpDate = { $nin: [null, ""] };
   if (query.meeting === "scheduled") {
