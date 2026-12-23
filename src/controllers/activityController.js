@@ -318,7 +318,9 @@ async function addGstInvoice(req, res) {
   if (!lead) return res.status(404).json({ success: false, message: "Lead not found" });
   if (!canUseLead(req.user, lead)) return res.status(403).json({ success: false, message: "Forbidden" });
   const requestedInvoiceNo = String(req.body.invoiceNo || "").trim();
-  const invoice = await GstInvoice.create({
+  if (requestedInvoiceNo && await GstInvoice.exists({ invoiceNo: requestedInvoiceNo })) return res.status(409).json({ success: false, message: "Invoice number already exists" });
+  const latestQuote = await Quote.findOne({ leadId: lead._id }).sort({ createdAt: -1 }).select("inverter").lean();
+  const invoiceData = {
     invoiceNo: requestedInvoiceNo || await makeInvoiceNo(),
     leadId: lead._id,
     leadName: lead.customerName,
@@ -329,6 +331,8 @@ async function addGstInvoice(req, res) {
     customerGSTIN: req.body.customerGSTIN || "",
     customerPAN: req.body.customerPAN || "",
     address: req.body.address || lead.address || "",
+    inverter: latestQuote?.inverter || req.body.inverter || req.body.inverterNumber || "",
+    inverterSerialNo: String(req.body.inverterSerialNo || "").trim(),
     taxableAmount: Number(req.body.taxableAmount || 0),
     cgst: Number(req.body.cgst || 0),
     sgst: Number(req.body.sgst || 0),
@@ -337,8 +341,37 @@ async function addGstInvoice(req, res) {
     createdByUserId: req.user._id,
     assignedToUserId: lead.assignedToUserId,
     assignedByUserId: lead.assignedByUserId,
-  });
+  };
+  let invoice;
+  try {
+    invoice = await GstInvoice.create(invoiceData);
+  } catch (error) {
+    if (error?.code === 11000 && error?.keyPattern?.invoiceNo) return res.status(409).json({ success: false, message: "Invoice number already exists" });
+    throw error;
+  }
   return res.status(201).json({ success: true, invoice });
+}
+
+async function updateGstInvoice(req, res) {
+  if (!mongoose.Types.ObjectId.isValid(req.params.invoiceId)) return res.status(400).json({ success: false, message: "Invalid invoice id" });
+  const invoice = await GstInvoice.findById(req.params.invoiceId);
+  if (!invoice) return res.status(404).json({ success: false, message: "GST invoice not found" });
+  const lead = await Lead.findById(invoice.leadId);
+  if (!lead) return res.status(404).json({ success: false, message: "Lead not found" });
+  if (!canUseLead(req.user, lead)) return res.status(403).json({ success: false, message: "Forbidden" });
+  const requestedInvoiceNo = String(req.body.invoiceNo ?? invoice.invoiceNo).trim();
+  if (!requestedInvoiceNo) return res.status(400).json({ success: false, message: "Invoice number is required" });
+  const duplicate = await GstInvoice.findOne({ invoiceNo: requestedInvoiceNo, _id: { $ne: invoice._id } }).select("_id").lean();
+  if (duplicate) return res.status(409).json({ success: false, message: "Invoice number already exists" });
+  const latestQuote = await Quote.findOne({ leadId: lead._id }).sort({ createdAt: -1 }).select("inverter").lean();
+  const editable = ["customerName", "customerGSTIN", "customerPAN", "address", "inverterSerialNo", "taxableAmount", "cgst", "sgst", "igst", "notes"];
+  invoice.invoiceNo = requestedInvoiceNo;
+  editable.forEach((field) => {
+    if (Object.prototype.hasOwnProperty.call(req.body, field)) invoice[field] = ["taxableAmount", "cgst", "sgst", "igst"].includes(field) ? Number(req.body[field] || 0) : req.body[field] || "";
+  });
+  invoice.inverter = latestQuote?.inverter || req.body.inverter || req.body.inverterNumber || invoice.inverter || "";
+  await invoice.save();
+  return res.json({ success: true, invoice });
 }
 
 async function verifyGstNumber(req, res) {
@@ -563,6 +596,7 @@ module.exports = {
   addPayment,
   listPayments,
   addGstInvoice,
+  updateGstInvoice,
   verifyGstNumber,
   listGstInvoices,
   dashboardSummary,

@@ -12,6 +12,8 @@ const gstInvoiceSchema = new mongoose.Schema(
     customerGSTIN: { type: String, default: "" },
     customerPAN: { type: String, default: "" },
     address: { type: String, default: "" },
+    inverter: { type: String, default: "" },
+    inverterSerialNo: { type: String, default: "" },
     taxableAmount: { type: Number, default: 0 },
     cgst: { type: Number, default: 0 },
     sgst: { type: Number, default: 0 },
